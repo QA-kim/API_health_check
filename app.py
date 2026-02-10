@@ -1,6 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 import shutil
 import os
 import json
@@ -8,6 +9,7 @@ import sys
 from scripts.processor import HARProcessor
 from scripts.health_checker import APIHealthChecker
 from scripts.notifier import TeamsNotifier
+from scheduler import scheduler
 
 app = FastAPI()
 
@@ -75,6 +77,32 @@ async def get_results():
 @app.get("/")
 async def read_index():
     return FileResponse("static/index.html")
+
+@app.get("/monitor")
+async def read_monitor():
+    return FileResponse("static/monitor.html")
+
+# Scheduler endpoints
+class SchedulerConfig(BaseModel):
+    interval_minutes: int
+
+@app.post("/api/scheduler/start")
+async def start_scheduler(config: SchedulerConfig):
+    result = scheduler.start(config.interval_minutes)
+    return result
+
+@app.post("/api/scheduler/stop")
+async def stop_scheduler():
+    result = scheduler.stop()
+    return result
+
+@app.get("/api/scheduler/status")
+async def get_scheduler_status():
+    return scheduler.get_status()
+
+@app.get("/api/scheduler/history")
+async def get_scheduler_history(limit: int = 50):
+    return scheduler.get_history(limit)
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
